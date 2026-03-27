@@ -1,0 +1,156 @@
+---
+title: 'API Overview'
+description: 'A REST API built with NestJS that powers the Bloom Housing platform. Manage listings, applications, users, and more.'
+---
+
+The Bloom Housing API is a REST API built with [NestJS](https://nestjs.com/) and backed by a PostgreSQL database via [Prisma](https://www.prisma.io/). All request and response bodies use JSON.
+
+## Base URL
+
+| Environment | Base URL |
+|---|---|
+| Local development | `http://localhost:3100` |
+| Production | Your deployed API host |
+
+## Interactive API docs
+
+OpenAPI/Swagger documentation is automatically generated and served at `/api` relative to the API base URL. In local development, open [http://localhost:3100/api](http://localhost:3100/api) in a browser to browse all endpoints interactively and send test requests.
+
+## Request and response format
+
+All endpoints accept and return `application/json`. Include the header on write operations:
+
+```http
+Content-Type: application/json
+```
+
+## Pagination
+
+Endpoints that return lists accept the following query parameters:
+
+| Parameter | Type | Description |
+|---|---|---|
+| `page` | number | Page number (1-indexed) |
+| `limit` | number | Number of results per page |
+
+## API key authentication
+
+Certain endpoints require an API pass-key in addition to (or instead of) a user JWT. Pass the key in the `API_PASS_KEY` request header. The expected value is set via the `API_PASS_KEY` environment variable on the server.
+
+```http
+API_PASS_KEY: your-api-key
+```
+
+<Note>
+Endpoints protected by the API key guard will return `401 Unauthorized` if the header is missing or incorrect.
+</Note>
+
+## Rate limiting
+
+The API applies rate limiting controlled by two environment variables:
+
+| Variable | Description |
+|---|---|
+| `THROTTLE_TTL` | Time window in milliseconds |
+| `THROTTLE_LIMIT` | Maximum requests allowed per window |
+
+When the limit is exceeded, the API returns `429 Too Many Requests`.
+
+## CORS
+
+Cross-origin requests are controlled by:
+
+| Variable | Description |
+|---|---|
+| `CORS_ORIGINS` | Comma-separated list of allowed origins |
+| `CORS_REGEX` | Regular expression pattern for allowed origins |
+
+## Available endpoints
+
+<CardGroup cols={2}>
+  <Card title="Listings" icon="building">
+    **`/listings`**
+
+    Browse and manage housing listings. Publicly readable. Create, update, and delete require partner or admin role.
+  </Card>
+  <Card title="Applications" icon="file-text">
+    **`/applications`**
+
+    Submit and manage applications to listings. Anonymous users can submit. Viewing and managing requires authentication.
+  </Card>
+  <Card title="Users" icon="user">
+    **`/user`**
+
+    Create and manage user accounts. Profile updates are scoped to the authenticated user. Admin operations require elevated roles.
+  </Card>
+  <Card title="Authentication" icon="lock">
+    **`/auth`**
+
+    Log in, log out, request MFA codes, and refresh tokens. See the [Authentication](/api/authentication) page for details.
+  </Card>
+  <Card title="Jurisdictions" icon="map">
+    **`/jurisdictions`**
+
+    Read and manage jurisdiction configuration. Publicly readable. Write operations require admin.
+  </Card>
+  <Card title="Lottery" icon="ticket">
+    **`/lottery`**
+
+    Run and manage lottery operations for listings.
+  </Card>
+  <Card title="AMI Charts" icon="chart-bar">
+    **`/amiCharts`**
+
+    Area median income chart data used for unit eligibility calculations.
+  </Card>
+  <Card title="Multiselect Questions" icon="list-checks">
+    **`/multiselectQuestions`**
+
+    Preferences and programs attached to listings and applications.
+  </Card>
+  <Card title="Unit Types" icon="layout-grid">
+    **`/unitTypes`**
+
+    Reference data for unit types (studio, 1BR, 2BR, etc.).
+  </Card>
+  <Card title="Unit Rent Types" icon="dollar-sign">
+    **`/unitRentTypes`**
+
+    Reference data for rent calculation types.
+  </Card>
+  <Card title="Reserved Community Types" icon="users">
+    **`/reservedCommunityTypes`**
+
+    Types for listings reserved for specific communities (veterans, seniors, etc.).
+  </Card>
+  <Card title="Assets" icon="image">
+    **`/assets`**
+
+    Upload and retrieve file and image assets attached to listings.
+  </Card>
+  <Card title="Feature Flags" icon="flag">
+    **`/featureFlags`**
+
+    Read and manage feature flags that control platform behavior per jurisdiction.
+  </Card>
+  <Card title="Map Layers" icon="layers">
+    **`/mapLayers`**
+
+    Geographic map layer data for listing maps.
+  </Card>
+  <Card title="Agencies" icon="briefcase">
+    **`/agency`**
+
+    Agency data associated with listings and users.
+  </Card>
+  <Card title="Properties" icon="building-columns">
+    **`/properties`**
+
+    Property records grouping multiple listings under a single building. Requires `enableProperties` feature flag.
+  </Card>
+  <Card title="Application Flagged Sets" icon="flag-triangle-right">
+    **`/applicationFlaggedSets`**
+
+    Duplicate application detection and resolution.
+  </Card>
+</CardGroup>

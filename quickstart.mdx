@@ -1,80 +1,179 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Quick Start"
+description: "Get the full Bloom stack — API, Public portal, and Partners portal — running on your local machine."
 ---
 
-## Get started in three steps
+<Steps>
+  <Step title="Install prerequisites">
+    Before cloning the repo, make sure you have the following installed:
 
-Get your documentation site running locally and make your first customization.
+    | Tool | Required version | Notes |
+    |---|---|---|
+    | Node.js | **22** | Check with `node -v`. Use [nvm](https://github.com/nvm-sh/nvm) to switch versions. |
+    | Yarn | any | `brew install yarn` on macOS |
+    | PostgreSQL | **15** | `brew install postgresql@15`, then `brew services start postgresql@15` |
 
-### Step 1: Set up your local environment
+    <Info>
+      If you see `env: node: No such file or directory` after installing Node, check the installer output for instructions on adding Node to your shell's PATH.
+    </Info>
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Clone and install dependencies">
+    Clone the repository, then install dependencies from two locations — the workspace root and the `api` directory:
 
-### Step 2: Deploy your changes
+    ```bash
+    git clone https://github.com/bloom-housing/bloom.git
+    cd bloom
+    ```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```bash
+    yarn install
+    ```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    ```bash
+    cd api && yarn install
+    ```
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    The root `yarn install` installs dependencies for `sites/public`, `sites/partners`, and `shared-helpers` via Yarn workspaces. The `api` directory manages its own separate dependency tree.
+  </Step>
 
-### Step 3: Go live
+  <Step title="Set up environment variables">
+    Each of the three packages needs its own `.env` file copied from the provided template:
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    <CodeGroup>
 
-## Next steps
+    ```bash api/.env
+    cp api/.env.template api/.env
+    ```
 
-Now that you have your docs running, explore these key features:
+    ```bash sites/public/.env
+    cp sites/public/.env.template sites/public/.env
+    ```
 
-<CardGroup cols={2}>
+    ```bash sites/partners/.env
+    cp sites/partners/.env.template sites/partners/.env
+    ```
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+    </CodeGroup>
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+    Key variables to review in each file:
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+    **`api/.env`**
+    ```bash
+    DATABASE_URL="postgres://<username>@localhost:5432/bloom_prisma"
+    PORT=3100
+    APP_SECRET="some-long-secret-key"
+    API_PASS_KEY="some-key-here"
+    CORS_ORIGINS=["http://localhost:3000", "http://localhost:3001"]
+    TIME_ZONE=America/Los_Angeles
+    NODE_ENV=development
+    DB_NO_SSL="TRUE"
+    ```
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+    **`sites/public/.env`**
+    ```bash
+    BACKEND_API_BASE=http://127.0.0.1:3100
+    BACKEND_API_BASE_NEW=http://127.0.0.1:3100
+    NEXTJS_PORT=3000
+    JURISDICTION_NAME=Bloomington
+    LANGUAGES=en,es,zh,vi,tl,bn,ar,ko,hy,fa
+    API_PASS_KEY="some-key-here"
+    LISTINGS_QUERY=/listings
+    ```
 
-</CardGroup>
+    **`sites/partners/.env`**
+    ```bash
+    BACKEND_API_BASE=http://localhost:3100
+    NEXTJS_PORT=3001
+    API_PASS_KEY="some-key-here"
+    LISTINGS_QUERY=/listings
+    ```
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+    <Note>
+      Some variables — such as `APP_SECRET`, `EMAIL_API_KEY`, `CLOUDINARY_SECRET`, and `TWILIO_AUTH_TOKEN` — are secret keys that are not committed to the repository. These are available internally via the team's password manager. Request access from the Bloom team if you need them for a non-default local workflow.
+    </Note>
+  </Step>
+
+  <Step title="Set up the database">
+    From within the `api` directory, run:
+
+    ```bash
+    cd api
+    yarn setup
+    ```
+
+    This single command:
+    1. Generates the Prisma client from `schema.prisma`
+    2. Runs all pending database migrations against `bloom_prisma`
+    3. Seeds the database with jurisdiction and listing data that mirrors the core Bloom environments
+
+    If this is your first time and you see `psql: error: FATAL: database "<username>" does not exist`, run `createdb <username>` first, then update the `DATABASE_URL` in `api/.env` to include your system username.
+
+    <Tip>
+      If you prefer randomly generated seed data rather than production-mirrored data, use `yarn setup:dev` instead.
+    </Tip>
+  </Step>
+
+  <Step title="Start all services">
+    From the repository root, run:
+
+    ```bash
+    yarn dev:all
+    ```
+
+    This uses `concurrently` to start all three processes in a single terminal:
+
+    | Process | Command internally | Port |
+    |---|---|---|
+    | Backend API | `cd api && yarn dev` | **3100** |
+    | Public portal | `cd sites/public && yarn dev` | **3000** |
+    | Partners portal | `cd sites/partners && yarn dev` | **3001** |
+
+    The public and partners apps use `wait-on` to wait for the API (`http://127.0.0.1:3100`) to be ready before starting.
+
+    <Tip>
+      You can also run each service individually from separate terminals using `yarn dev` inside each package directory (`api/`, `sites/public/`, `sites/partners/`). This is useful when you only need to work on one part of the stack, or when you want separate log streams.
+    </Tip>
+  </Step>
+
+  <Step title="Access the running services">
+    Once all three processes are up:
+
+    <CardGroup cols={3}>
+      <Card title="Public portal" icon="house" href="http://localhost:3000">
+        `http://localhost:3000`
+
+        Browse listings and submit applications.
+      </Card>
+      <Card title="Partners portal" icon="users" href="http://localhost:3001">
+        `http://localhost:3001`
+
+        Manage listings, applications, and lotteries.
+      </Card>
+      <Card title="API + Swagger docs" icon="code" href="http://localhost:3100/api">
+        `http://localhost:3100/api`
+
+        Interactive OpenAPI documentation auto-generated by the server.
+      </Card>
+    </CardGroup>
+  </Step>
+
+  <Step title="Log in with default credentials">
+    The seed data includes a default admin user for local development:
+
+    | Field | Value |
+    |---|---|
+    | Email | `admin@example.com` |
+    | Password | `abcdef` |
+
+    This account works on both the Public and Partners portals. Additional seeded users with different permission levels can be found in the [`seed-staging.ts`](https://github.com/bloom-housing/bloom/blob/aed77bf06525be359ef9205044fabbea2ab2576d/api/prisma/seed-staging.ts#L67) file.
+  </Step>
+</Steps>
+
+## Running with Docker
+
+The repository also ships a `docker-compose.yml` that wires together all services — PostgreSQL, the API, both frontend apps, and an nginx load balancer — on the same ports (`3000`, `3001`, `3100`). See `docker.md` in the repository root for full Docker setup instructions.
+
+<Warning>
+  Do not use `DB_NO_SSL="TRUE"` outside of local development or CI environments. The production API connects to PostgreSQL over SSL.
+</Warning>

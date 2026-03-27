@@ -1,97 +1,72 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Bloom Housing"
+description: "An open-source affordable housing platform — connecting housing seekers with listings and giving housing partners the tools to manage applications and lotteries."
 ---
 
-## Setting up
+Bloom is Exygy's affordable housing platform built for cities, counties, housing developers, and property managers. It provides a **public portal** where housing seekers can browse and apply for affordable listings, and a **partners portal** where housing organizations manage listings, applications, and lotteries — all backed by a REST API.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Set up the full Bloom stack locally in minutes — backend API, public portal, and partners portal.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Architecture" icon="diagram-project" href="/architecture">
+    Understand how the API, public site, partners site, and shared helpers fit together.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Listings" icon="building" href="/features/listings">
+    Create, publish, and manage affordable housing listings with rich unit and eligibility data.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Applications" icon="file-lines" href="/features/applications">
+    Accept and manage housing applications through the Common Application workflow.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What Bloom provides
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="Public Portal" icon="globe" href="/sites/public-portal">
+    A Next.js applicant-facing site for browsing listings and submitting housing applications.
+  </Card>
+  <Card title="Partners Portal" icon="users-gear" href="/sites/partners-portal">
+    An administrative dashboard for housing developers, property managers, and city staff.
+  </Card>
+  <Card title="Lottery System" icon="shuffle" href="/features/lottery">
+    Run randomized lotteries for oversubscribed listings with automated applicant ranking.
+  </Card>
+  <Card title="Jurisdictions" icon="map" href="/features/jurisdictions">
+    Multi-tenant support with per-jurisdiction feature flags, translations, and configuration.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Explore the platform
 
-## Need inspiration?
+<Steps>
+  <Step title="Start the full stack locally">
+    Install dependencies and run the backend, public site, and partners portal simultaneously with `yarn dev:all`.
+  </Step>
+  <Step title="Browse and configure listings">
+    Use the Partners Portal to create listings with unit types, eligibility requirements, and application methods.
+  </Step>
+  <Step title="Accept applications">
+    Housing seekers apply through the Public Portal using the Common Application. Applications are stored and managed via the REST API.
+  </Step>
+  <Step title="Run a lottery">
+    When a listing closes, run a lottery to rank applicants and export results for your jurisdiction.
+  </Step>
+</Steps>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## API & configuration
+
+<CardGroup cols={2}>
+  <Card title="API Overview" icon="server" href="/api/overview">
+    Explore the REST API endpoints for listings, applications, users, and more.
+  </Card>
+  <Card title="Authentication" icon="lock" href="/api/authentication">
+    Learn how to authenticate with JWT tokens and MFA.
+  </Card>
+  <Card title="Feature Flags" icon="flag" href="/configuration/feature-flags">
+    Configure per-jurisdiction feature flags to customize the platform's behavior.
+  </Card>
+  <Card title="Environment Variables" icon="gear" href="/configuration/environment-variables">
+    Reference all environment variables needed to run the API and frontend sites.
+  </Card>
+</CardGroup>

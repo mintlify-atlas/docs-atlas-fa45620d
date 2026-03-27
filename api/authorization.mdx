@@ -1,0 +1,211 @@
+---
+title: 'Authorization'
+description: 'Role-based and attribute-based access control for the Bloom Housing API.'
+---
+
+The Bloom Housing API uses a combination of **Role-Based Access Control (RBAC)** and **Attribute-Based Access Control (ABAC)** implemented with [Casbin](https://casbin.org/). Roles are hierarchical — each role inherits all permissions of the roles below it.
+
+## Role hierarchy
+
+From least to most privileged:
+
+```
+anonymous → user → partner → jurisdictionAdmin → supportAdmin → admin
+```
+
+Each role in the chain inherits all permissions of the roles below it. For example, a `partner` can do everything a `user` can do, plus additional listing and application management actions.
+
+## What each role can do
+
+<Tabs>
+  <Tab title="anonymous">
+    Unauthenticated (not logged in) requests.
+
+    - Read (browse) all published listings
+    - Submit new applications to listings
+    - Read jurisdiction data
+    - Read multiselect questions (preferences and programs)
+    - Read agency data
+
+    <Info>
+      Most read-only public-facing data is accessible without any credentials. You only need to authenticate to manage resources or access private data.
+    </Info>
+  </Tab>
+  <Tab title="user">
+    Any authenticated user with no special role assigned.
+
+    Inherits all `anonymous` permissions, plus:
+
+    - Read and update their own user profile
+    - Read and update their own submitted applications
+    - Read agency data
+  </Tab>
+  <Tab title="partner">
+    Housing partners (property managers, housing authorities) associated with one or more jurisdictions.
+
+    Inherits all `user` permissions, plus:
+
+    - Read multiselect questions
+    - Read reserved community types, unit types, unit rent types, and AMI charts
+    - Read application methods and paper applications
+    - Read and manage application flagged sets for their listings
+    - Upload and manage assets
+    - Read agencies and properties
+  </Tab>
+  <Tab title="jurisdictionAdmin">
+    Administrators scoped to a specific jurisdiction.
+
+    Inherits all `partner` permissions, plus:
+
+    - Full access to AMI charts
+    - Full access to unit types, unit rent types, reserved community types
+    - Full access to application methods, units, and listing events
+    - Manage map layers
+    - Read jurisdictions
+    - Full access to application flagged sets
+  </Tab>
+  <Tab title="supportAdmin">
+    Cross-jurisdiction support staff with broad read access and limited write access.
+
+    Inherits all `jurisdictionAdmin` permissions, plus:
+
+    - Full access to listings
+    - Full access to applications
+    - Full access to assets, application methods, units
+    - Read jurisdictions
+
+    <Note>
+      `supportAdmin` cannot manage feature flags, translations, or user accounts. Those actions are restricted to `admin`.
+    </Note>
+  </Tab>
+  <Tab title="admin">
+    Full access within the system.
+
+    Inherits all `supportAdmin` permissions, plus:
+
+    - Full access to user accounts
+    - Full access to jurisdictions
+    - Manage feature flags
+    - Manage translations
+    - Full access to all resources
+
+    <Warning>
+      Admin access is unrestricted across jurisdictions. Assign this role only to operators who require full system access.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## How permission checks work
+
+Every protected endpoint runs two layers of guards before the request handler executes.
+
+### 1. JwtAuthGuard
+
+Verifies the `access-token` cookie contains a valid, unexpired JWT. If the token is missing or invalid, the request returns `401 Unauthorized` before any permission check occurs.
+
+Endpoints using `OptionalAuthGuard` skip this rejection for unauthenticated requests — the user is simply treated as `anonymous`, and the request proceeds.
+
+### 2. PermissionGuard
+
+After identity is established, `PermissionGuard` checks whether the user's role is permitted to perform the requested action on the requested resource type.
+
+The action is inferred automatically from the HTTP method:
+
+| HTTP method | Permission action |
+|---|---|
+| `GET` | `read` |
+| `POST` | `create` |
+| `PUT` / `PATCH` | `update` |
+| `DELETE` | `delete` |
+
+Individual endpoints can override this mapping using a `@PermissionAction` decorator (for example, a `POST` endpoint that performs a `read` action).
+
+`admin` users bypass the permission check entirely and are granted access to all endpoints.
+
+## Attribute-based checks (ABAC)
+
+For resource-level ownership checks — such as ensuring a `user` can only read or update their **own** application — Casbin evaluates attribute expressions at request time.
+
+For example, the policy rule for a `user` reading an application is:
+
+```csv
+p, user, application, r.sub == r.obj.userId, read
+```
+
+Here, `r.sub` is the authenticated user's ID and `r.obj.userId` is the owner field on the loaded resource. If they don't match, the request returns `403 Forbidden`.
+
+This ABAC check runs inside the service handler after the resource is loaded from the database — not in a guard — because the resource must be fetched first.
+
+## Permission policy reference
+
+The full policy is defined in `permission_policy.csv`. The format of each rule is:
+
+```
+p, <role>, <resource>, <attribute_expression>, <action_regex>
+```
+
+Role inheritance is declared with `g` lines:
+
+```csv
+g, admin, supportAdmin
+g, supportAdmin, jurisdictionAdmin
+g, jurisdictionAdmin, partner
+g, partner, user
+g, user, anonymous
+```
+
+Key policies by resource:
+
+<AccordionGroup>
+  <Accordion title="listings">
+    | Role | Allowed actions |
+    |---|---|
+    | `anonymous` | `read` |
+    | `admin`, `supportAdmin` | all actions |
+  </Accordion>
+  <Accordion title="applications">
+    | Role | Condition | Allowed actions |
+    |---|---|---|
+    | `anonymous` | — | `submit` |
+    | `user` | — | `submit` |
+    | `user` | `r.sub == r.obj.userId` | `read` |
+    | `admin`, `supportAdmin` | — | all actions |
+  </Accordion>
+  <Accordion title="users">
+    | Role | Condition | Allowed actions |
+    |---|---|---|
+    | `anonymous` | — | `create` |
+    | `user` | `r.sub == r.obj.id` | `read`, `update` |
+    | `admin` | — | all actions |
+  </Accordion>
+  <Accordion title="jurisdictions">
+    | Role | Allowed actions |
+    |---|---|
+    | `anonymous` | `read` |
+    | `jurisdictionAdmin`, `supportAdmin` | `read` |
+    | `admin` | all actions |
+  </Accordion>
+  <Accordion title="feature flags">
+    | Role | Allowed actions |
+    |---|---|
+    | `admin` | all actions |
+
+    Feature flag management is restricted to `admin` only — no other role can read or write feature flags via the API.
+  </Accordion>
+  <Accordion title="AMI charts, unit types, unit rent types">
+    | Role | Allowed actions |
+    |---|---|
+    | `partner` | `read` |
+    | `jurisdictionAdmin` and above | all actions |
+    | `admin` | all actions |
+  </Accordion>
+</AccordionGroup>
+
+## Special-purpose guards
+
+| Guard | Purpose |
+|---|---|
+| `OptionalAuthGuard` | Allows both authenticated and unauthenticated requests. Authenticated users get their role; unauthenticated requests proceed as `anonymous`. |
+| `ApiKeyGuard` | Checks for a valid `API_PASS_KEY` header. Applied at the controller level on most endpoints as a first line of defense. |
+| `AdminOrJurisdictionalAdminGuard` | Restricts access to users who are either `admin` or `jurisdictionAdmin`. |
+| `UserProfilePermissionGuard` | Enforces that a `user` can only access or modify their own profile. |

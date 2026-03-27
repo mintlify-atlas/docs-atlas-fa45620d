@@ -1,0 +1,167 @@
+---
+title: 'Jurisdictions'
+description: 'Configure and manage jurisdictions — the top-level multi-tenancy unit in Bloom Housing.'
+---
+
+A jurisdiction is the top-level organizational unit in Bloom Housing. It represents a city, county, housing authority, or other governmental body that administers affordable housing listings within a Bloom installation. A single Bloom deployment can serve multiple jurisdictions simultaneously, each with its own configuration, feature flags, email settings, and supported languages.
+
+## What a jurisdiction contains
+
+The `Jurisdiction` DTO (`jurisdiction.dto.ts`) defines the full set of per-jurisdiction configuration:
+
+<AccordionGroup>
+  <Accordion title="Identity and URLs">
+    - `name` — the jurisdiction's display name (required, max 256 characters)
+    - `publicUrl` — the base URL of this jurisdiction's public-facing portal
+    - `emailFromAddress` — the sender address used for all outgoing emails from this jurisdiction
+    - `notificationsSignUpUrl` — optional link to a notifications sign-up page (e.g., GovDelivery)
+  </Accordion>
+  <Accordion title="Languages and translations">
+    Each jurisdiction specifies which languages it supports via the `languages` array (`LanguagesEnum` values, e.g., `en`, `es`, `zh`, `vi`, `tl`). The `TranslationService` uses this to serve the correct locale for public portal content. Translations can be defined generically (shared across jurisdictions) or overridden per-jurisdiction.
+  </Accordion>
+  <Accordion title="Feature flags">
+    The `featureFlags` array holds `FeatureFlag` records linked to the jurisdiction. Each flag has a `name` (matching `FeatureFlagEnum`) and an `active` boolean. Features that are absent from the array default to their off state. Feature flag evaluation is performed by `doJurisdictionHaveFeatureFlagSet()` at runtime.
+  </Accordion>
+  <Accordion title="Listing configuration">
+    - `requiredListingFields` — list of field names that must be filled before a listing can be published
+    - `minimumListingPublishImagesRequired` — minimum number of images required to publish
+    - `listingApprovalPermissions` — `UserRoleEnum` array defining which roles can approve listings
+    - `duplicateListingPermissions` — `UserRoleEnum` array defining which roles can duplicate listings
+    - `listingFeaturesConfiguration` — structured configuration of which listing feature sections are visible
+    - `visibleNeighborhoodAmenities` — which `NeighborhoodAmenitiesEnum` values are shown in listings
+  </Accordion>
+  <Accordion title="Application configuration">
+    - `visibleAccessibilityPriorityTypes` — which accessibility priority types are shown on applications
+    - `visibleSpokenLanguages` — which spoken language options appear in demographics (requires `enableSpokenLanguage` flag)
+    - `raceEthnicityConfiguration` — structured configuration for race/ethnicity question options
+    - `allowSingleUseCodeLogin` — when `true`, allows login via single-use code (magic link) for this jurisdiction
+    - `enableGeocodingPreferences` — enables address geocoding for preference verification (also a direct boolean field on the DTO, mirroring the feature flag)
+    - `enableGeocodingRadiusMethod` — enables radius-based geocoding for preference verification
+    - `enablePartnerDemographics` — includes demographics in partner exports
+    - `enablePartnerSettings` — shows the Settings tab in the Partners Portal
+  </Accordion>
+  <Accordion title="Content defaults">
+    - `rentalAssistanceDefault` — default rental assistance text shown on listings
+    - `whatToExpect` — default "what to expect" body text shown on listings
+    - `whatToExpectAdditionalText` — extended "what to expect" text (requires `enableWhatToExpectAdditionalField` flag)
+    - `whatToExpectUnderConstruction` — text shown for listings that are under construction
+    - `referralSummaryDefault` — default summary text for referral-type application methods
+    - `partnerTerms` — terms and conditions text presented to partners on sign-up
+    - `regions` — list of configurable region names available for listings
+  </Accordion>
+  <Accordion title="Multiselect questions">
+    `multiselectQuestions` links the jurisdiction to the set of preferences and programs available for listing configuration. These are referenced by ID and resolve to full `MultiselectQuestion` records at query time.
+  </Accordion>
+</AccordionGroup>
+
+## Multi-jurisdiction support
+
+A single Bloom installation can serve multiple jurisdictions from one database and one API. Each listing, application, and user account is associated with a specific jurisdiction.
+
+When a request arrives, the API resolves the relevant jurisdiction through:
+- The `jurisdictionId` on the listing or application being accessed
+- The `jurisdiction` filter on listing queries
+- The `jurisdictionName` or `jurisdictionId` path parameter on jurisdiction-specific endpoints
+
+This design allows housing authorities that serve multiple localities (e.g., a county with several cities) to manage all their listings from a single platform while maintaining separate configurations, branding, and feature sets per jurisdiction.
+
+## Feature flags
+
+Feature flags are the primary mechanism for enabling or disabling functionality per jurisdiction. They are stored as `FeatureFlag` records and evaluated at runtime.
+
+<Note>
+  The `FeatureFlagEnum` in `feature-flags-enum.ts` is a reference list to keep backend and frontend in sync. Flags are stored as strings in the database, so new flags can be added without schema migrations.
+</Note>
+
+Selected feature flags and their effects:
+
+<AccordionGroup>
+  <Accordion title="Authentication">
+    | Flag | Effect |
+    |---|---|
+    | `enableSingleUseCode` | Allows login to this jurisdiction using single-use code (magic link) flow |
+    | `disableJurisdictionalAdmin` | Prevents jurisdictional admin accounts from being created |
+    | `enableSupportAdmin` | Allows support admin accounts to be created |
+  </Accordion>
+  <Accordion title="Listings">
+    | Flag | Effect |
+    |---|---|
+    | `disableCommonApplication` | Removes the digital Common Application as an option for listings |
+    | `disableBuildingSelectionCriteria` | Hides building selection criteria from listings |
+    | `disableListingPreferences` | Removes the preferences section from listings |
+    | `enableGeocodingPreferences` | Enables geocoding-based verification for listing preferences |
+    | `enableGeocodingRadiusMethod` | Enables radius-based geocoding for preference eligibility |
+    | `enableHomeType` | Enables the home type field on listings |
+    | `enableIsVerified` | Allows listings to be manually verified |
+    | `enableMarketingStatus` | Shows marketing status section (coming soon) in listing form |
+    | `enableNonRegulatedListings` | Enables non-regulated listing type |
+    | `enableProperties` | Enables the properties feature for grouping listings |
+    | `enableRegions` | Enables region assignment for listings |
+    | `enableUnitGroups` | Uses unit groups instead of individual units on listings |
+    | `enableListingFavoriting` | Shows a Favorite button on public listing cards |
+    | `enableListingOpportunity` | Sends a GovDelivery email alert when new listings are published |
+    | `enableSection8Question` | Shows Section 8 acceptance data on listings |
+    | `hideCloseListingButton` | Hides the manual close button in the listing edit form |
+  </Accordion>
+  <Accordion title="Applications">
+    | Flag | Effect |
+    |---|---|
+    | `disableEthnicityQuestion` | Hides the ethnicity question from application demographics |
+    | `disableWorkInRegion` | Removes the "Work in Region" question from applications |
+    | `enableApplicationStatus` | Enables applicant-facing application status tracking |
+    | `enableFullTimeStudentQuestion` | Shows the full-time student question on applications |
+    | `enablePartnerDemographics` | Includes demographic data in partner exports |
+    | `enableVerifyIncome` | Validates reported income against AMI limits on submission |
+    | `enableSpokenLanguage` | Shows a spoken language question in application demographics |
+    | `enablePartnerSettings` | Shows the Settings tab in the Partners Portal |
+  </Accordion>
+  <Accordion title="Lottery and waitlist">
+    | Flag | Effect |
+    |---|---|
+    | `enableWaitlistLottery` | Enables lotteries for waitlist-type listings |
+    | `enableWaitlistAdditionalFields` | Shows additional fields in the waitlist section of the listing form |
+    | `enableV2MSQ` | Activates the new multiselect question logic for lottery preference ranking |
+  </Accordion>
+</AccordionGroup>
+
+## Creating and managing jurisdictions
+
+Jurisdictions are managed by system administrators. The Partners Portal exposes jurisdiction management for admin-level users.
+
+<Steps>
+  <Step title="Create a jurisdiction">
+    Send a `POST /jurisdictions` request with a `JurisdictionCreate` payload. Required fields include `name`, `publicUrl`, `emailFromAddress`, `languages`, `whatToExpect`, `whatToExpectAdditionalText`, `whatToExpectUnderConstruction`, `rentalAssistanceDefault`, `listingApprovalPermissions`, `duplicateListingPermissions`, `multiselectQuestions`, `requiredListingFields`, `regions`, `visibleNeighborhoodAmenities`, `visibleAccessibilityPriorityTypes`, and `visibleSpokenLanguages`.
+  </Step>
+  <Step title="Configure feature flags">
+    After creation, add `FeatureFlag` records linked to the jurisdiction to enable or disable platform features. Feature flags can be managed via the jurisdiction update endpoint.
+  </Step>
+  <Step title="Set up translations">
+    Configure the `languages` array on the jurisdiction to match the locales you want to support. Add translation records for any jurisdiction-specific content overrides.
+  </Step>
+  <Step title="Invite jurisdictional admins">
+    Create user accounts with the `jurisdictionalAdmin` role scoped to the jurisdiction. These users can manage listings, applications, and partners within their jurisdiction but cannot access other jurisdictions' data.
+  </Step>
+</Steps>
+
+## Jurisdiction service internals
+
+The `JurisdictionService` (`jurisdiction.service.ts`) always fetches jurisdiction records with the `featureFlags` and `multiselectQuestions` relations included. Lookups can be performed by either `jurisdictionId` (UUID) or `jurisdictionName` (string). The service throws a `NotFoundException` if no matching jurisdiction is found and a `BadRequestException` if neither identifier is provided.
+
+## API endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/jurisdictions` | List all jurisdictions (includes feature flags and multiselect questions) |
+| `GET` | `/jurisdictions/:jurisdictionId` | Get a jurisdiction by UUID |
+| `GET` | `/jurisdictions/byName/:jurisdictionName` | Get a jurisdiction by name |
+| `POST` | `/jurisdictions` | Create a new jurisdiction |
+| `PUT` | `/jurisdictions/:jurisdictionId` | Update a jurisdiction by UUID |
+| `DELETE` | `/jurisdictions` | Delete a jurisdiction by ID (passed in request body) |
+
+<Warning>
+  Deleting a jurisdiction will affect all listings, applications, and users associated with it. This operation is protected by API key and admin-level permission guards. Use with caution in production.
+</Warning>
+
+<Tip>
+  To check whether a specific feature flag is active for a jurisdiction at runtime, use the `doJurisdictionHaveFeatureFlagSet(jurisdiction, FeatureFlagEnum.flagName)` utility function from `feature-flag-utilities.ts`.
+</Tip>

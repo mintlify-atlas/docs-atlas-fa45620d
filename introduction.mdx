@@ -1,0 +1,67 @@
+---
+title: "Introduction"
+description: "Bloom is an open-source affordable housing platform by Exygy that connects housing seekers with listings and gives housing partners the tools to manage applications and lotteries."
+---
+
+Bloom is [Exygy](https://www.exygy.com/)'s open-source affordable housing platform. Its goal is to serve as a single entry point for affordable housing seekers and to provide application management tools for housing developers, property managers, and city/county jurisdictions. You can learn more at [bloomhousing.com](https://bloomhousing.com/).
+
+## What is Bloom?
+
+Bloom is a full-stack monorepo built on **Next.js**, **NestJS**, **Prisma**, and **PostgreSQL**, all written in **TypeScript**. It ships two user-facing portals and a shared backend API, along with a shared component library used across the portals.
+
+<CardGroup cols={2}>
+  <Card title="Public Portal" icon="house" href="/sites/public-portal">
+    The applicant-facing site. Housing seekers browse available listings, submit applications via the Common Application or external links, and manage their accounts. Runs on port **3000**.
+  </Card>
+  <Card title="Partners Portal" icon="users" href="/sites/partners-portal">
+    The admin dashboard for housing partners. Create, edit, and publish listings; view, edit, and export applications; and manage lottery workflows. Requires a login. Runs on port **3001**.
+  </Card>
+  <Card title="Backend API" icon="server" href="/api/overview">
+    A NestJS REST API backed by Prisma and PostgreSQL. Serves data to both portals over HTTPS. Auto-generates OpenAPI/Swagger documentation at `/api`. Runs on port **3100**.
+  </Card>
+  <Card title="Shared Helpers" icon="package" href="/architecture">
+    A shared package (`shared-helpers`) containing TypeScript types, utility functions, and components used by both the Public and Partners portals.
+  </Card>
+</CardGroup>
+
+## Who is Bloom for?
+
+| Audience | How they use Bloom |
+|---|---|
+| **Housing seekers** | Browse affordable housing listings, submit applications, track application status |
+| **Housing developers** | Create and publish listings, manage incoming applications |
+| **Property managers** | Edit listings, export applicant data, run lottery workflows |
+| **City / county jurisdictions** | Configure jurisdiction-level settings, oversee multiple listings and partners |
+
+## Repository structure
+
+Bloom uses a monorepo layout managed with Yarn workspaces. The core packages are:
+
+```
+bloom/
+├── api/                  # NestJS backend (port 3100)
+├── sites/
+│   ├── public/           # Applicant-facing Next.js app (port 3000)
+│   └── partners/         # Admin Next.js app (port 3001)
+└── shared-helpers/       # Shared types, functions, and components
+```
+
+The UI layer also depends on two external Bloom packages:
+
+- **`@bloom-housing/ui-seeds`** — Seeds design system: React components and design tokens. [Storybook](https://storybook-ui-seeds.netlify.app/?path=/story/tokens-introduction--page)
+- **`@bloom-housing/ui-components`** — Legacy component library being incrementally replaced by ui-seeds. [Storybook](https://storybook.bloom.exygy.dev/)
+
+## Key technologies
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js, React 19, TypeScript, SASS |
+| Backend | NestJS, Prisma ORM, TypeScript |
+| Database | PostgreSQL 15 |
+| Testing | Jest, Cypress, Testing Library |
+| CI/CD | GitHub Actions, GitLeaks, Dependabot |
+| API docs | OpenAPI / Swagger (auto-generated) |
+
+<Info>
+  Bloom is licensed under **Apache-2.0** and is open for contributions. See the contributing guidelines in the repository for commit conventions, pull request templates, and issue tracking.
+</Info>

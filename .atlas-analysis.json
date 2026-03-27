@@ -1,0 +1,108 @@
+{
+  "projectType": "saas",
+  "projectName": "Bloom Housing",
+  "projectDescription": "An open-source affordable housing platform providing a public-facing portal for housing seekers and a partners portal for housing developers, property managers, and jurisdictions to manage listings and applications.",
+  "theme": "almond",
+  "primaryColor": "#bc5e1f",
+  "lightColor": "#dcb48c",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/listings",
+              "features/applications",
+              "features/lottery",
+              "features/jurisdictions"
+            ]
+          },
+          {
+            "group": "Sites",
+            "pages": [
+              "sites/public-portal",
+              "sites/partners-portal"
+            ]
+          },
+          {
+            "group": "Backend API",
+            "pages": [
+              "api/overview",
+              "api/authentication",
+              "api/authorization"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/environment-variables",
+              "configuration/feature-flags",
+              "configuration/database"
+            ]
+          },
+          {
+            "group": "Deployment & Operations",
+            "pages": [
+              "deployment/docker",
+              "deployment/infrastructure",
+              "deployment/ci-cd"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "contributing/guidelines",
+              "contributing/testing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Public portal for affordable housing seekers to browse and apply for listings",
+    "Partners portal for housing developers and managers to create and manage listings",
+    "Common Application workflow with multi-step form for housing applications",
+    "Lottery system for randomized applicant selection",
+    "Jurisdiction-based multi-tenancy with per-jurisdiction feature flags",
+    "Role-based and attribute-based access control (RBAC/ABAC)",
+    "Multi-factor authentication (MFA) with single-use code support",
+    "CSV export for applications and listings",
+    "Multilingual support with translation management",
+    "Geocoding preferences for location-based applicant ranking",
+    "Duplicate application detection via flagged sets",
+    "Automated cron jobs for listing processing and data expiry"
+  ],
+  "publicApiSurface": [
+    "GET /listings — retrieve paginated listings",
+    "POST /listings — create a new listing",
+    "PUT /listings/:id — update a listing",
+    "DELETE /listings/:id — delete a listing",
+    "GET /applications — retrieve paginated applications",
+    "POST /applications — submit a new application",
+    "PUT /applications/:id — update an application",
+    "DELETE /applications/:id — delete an application",
+    "POST /auth/login — authenticate and receive JWT",
+    "POST /auth/logout — invalidate session",
+    "GET /users — list users",
+    "POST /users — create a user",
+    "GET /jurisdictions — list jurisdictions",
+    "POST /jurisdictions — create a jurisdiction",
+    "GET /lottery/:id/run — run a lottery for a listing",
+    "GET /ami-charts — list area median income charts",
+    "GET /multiselect-questions — list preferences and programs",
+    "GET /unit-types — list available unit types",
+    "GET /feature-flags — list and manage feature flags"
+  ]
+}

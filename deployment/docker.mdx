@@ -1,0 +1,266 @@
+---
+title: 'Docker'
+description: 'Run Bloom Housing with Docker Compose to emulate a cloud deployment locally on your machine.'
+---
+
+Docker Compose lets you run the full Bloom stack locally, including the API, public site, partners site, PostgreSQL database, and an nginx load balancer. This is the closest local approximation of the production cloud environment.
+
+Docker and Docker Compose are required. The easiest way to install them is via [Docker Desktop](https://docs.docker.com/desktop/). [Podman](https://podman.io/docs/installation) is also supported if you manually install [Docker Compose](https://github.com/docker/compose).
+
+<Note>
+If running on macOS Apple Silicon, Docker and Podman run a Linux VM. Ensure the VM has sufficient resources:
+- 8 CPU
+- 12 GB memory
+- 200 GB disk space
+</Note>
+
+## Quick start
+
+<Steps>
+  <Step title="Build the images">
+    ```bash
+    docker compose build
+    ```
+  </Step>
+  <Step title="Start the stack">
+    ```bash
+    docker compose up
+    ```
+  </Step>
+  <Step title="Open the sites">
+    - Public site: http://localhost:3000
+    - Partners site: http://localhost:3001
+  </Step>
+</Steps>
+
+## Services
+
+The following services are defined in `docker-compose.yml`:
+
+<CardGroup cols={2}>
+  <Card title="lb" icon="server">
+    An nginx load balancer that fronts the `api`, `partners`, and `public` containers. Required to support running multiple replicas of these services.
+  </Card>
+  <Card title="db" icon="database">
+    PostgreSQL 18 database. Exposed on port `5432`. Health-checked before dependent services start.
+  </Card>
+  <Card title="dbinit" icon="play">
+    Runs the database initialization script from `api/dbinit`. Executes once on startup after `db` is healthy.
+  </Card>
+  <Card title="dbseed" icon="seedling">
+    Seeds the database using `yarn db:seed:staging`. Runs after the API has started and applied migrations.
+  </Card>
+  <Card title="api" icon="code">
+    The Bloom API server. Runs DB migrations on start via `yarn db:migration:run && yarn start:prod`. Exposed internally on port `3100`.
+  </Card>
+  <Card title="partners" icon="users">
+    The partners Next.js site. Runs `next build` at container start, then serves on port `3001`.
+  </Card>
+  <Card title="public" icon="globe">
+    The public-facing Next.js site. Runs `next build` at container start, then serves on port `3000`.
+  </Card>
+  <Card title="pgadmin" icon="table">
+    Optional pgAdmin 4 UI for inspecting the database. Enabled via the `pgadmin` profile. Accessible at http://localhost:3200.
+  </Card>
+</CardGroup>
+
+## Port mappings
+
+| Service   | Host port | Container port | Description                        |
+|-----------|-----------|----------------|---------------------------------|
+| `lb`      | 3000      | 3000           | Public site (proxied via nginx)    |
+| `lb`      | 3001      | 3001           | Partners site (proxied via nginx)  |
+| `lb`      | 3100      | 3100           | API (proxied via nginx)            |
+| `db`      | 5432      | 5432           | PostgreSQL                         |
+| `pgadmin` | 3200      | 3200           | pgAdmin (optional)                 |
+
+## Dockerfiles
+
+### API (`api/Dockerfile`)
+
+Uses a multi-stage build to minimize the final image size:
+
+1. **Build stage** — Installs all dependencies, generates the Prisma client, and compiles TypeScript to `dist/`.
+2. **Run stage** — Copies only the compiled output and runtime dependencies from the build stage. Runs as a non-root user (`bloom_api`, UID 2002).
+
+On startup the container runs:
+```bash
+yarn db:migration:run && yarn start:prod
+```
+
+Resource limits (kept in sync with ECS task definitions):
+- vCPU: 1
+- Memory: 2 GiB
+
+### Public site (`Dockerfile.sites.public`)
+
+Builds from `node:22`. Installs dependencies using a cached layer (copies `package.json` and `yarn.lock` before source code), then copies the full source. Runs as a non-root user (`next`, UID 2002).
+
+On startup the container runs a Next.js build followed by the production server:
+```bash
+NODE_OPTIONS='--max-semi-space-size=128 --max-old-space-size=4096' yarn build && yarn start
+```
+
+Resource limits:
+- vCPU: 2
+- Memory: 6 GiB
+
+<Note>
+`next build` runs at container start time and requires a live API and database to succeed. Resource usage spikes to the limit during the build, then drops significantly once the server starts serving traffic.
+</Note>
+
+### Partners site (`Dockerfile.sites.partners`)
+
+Structurally identical to the public site Dockerfile. Uses lower Node.js memory limits:
+```bash
+NODE_OPTIONS='--max-semi-space-size=64 --max-old-space-size=2048' yarn build && yarn start
+```
+
+Resource limits:
+- vCPU: 2
+- Memory: 4 GiB
+
+## Environment variables
+
+Key environment variables configured in `docker-compose.yml`:
+
+<Tabs>
+  <Tab title="API">
+    | Variable       | Value                                            | Description                  |
+    |----------------|--------------------------------------------------|------------------------------|
+    | `PORT`         | `3100`                                           | API listen port              |
+    | `NODE_ENV`     | `production`                                     | Runtime environment          |
+    | `APP_SECRET`   | `totally a secret`                               | Application secret (dev only) |
+    | `DATABASE_URL` | `postgres://bloom_api:bloom_api_pw@db:5432/bloom_prisma` | Database connection string |
+    | `DB_NO_SSL`    | `TRUE`                                           | Disables SSL for local DB    |
+  </Tab>
+  <Tab title="Public site">
+    | Variable                       | Value                        | Description                          |
+    |-------------------------------|------------------------------|--------------------------------------|
+    | `NEXTJS_PORT`                  | `3000`                       | Next.js server port                  |
+    | `BACKEND_API_BASE`             | `http://lb:3100`             | API base URL (routed through lb)     |
+    | `JURISDICTION_NAME`            | `Bloomington`                | Display jurisdiction name            |
+    | `LANGUAGES`                    | `en,es,zh,vi,tl`             | Supported languages                  |
+    | `CACHE_REVALIDATE`             | `30`                         | Next.js revalidation interval (sec)  |
+    | `SHOW_PUBLIC_LOTTERY`          | `TRUE`                       | Feature flag: public lottery         |
+    | `DISABLE_NEXT_TYPECHECK`       | `TRUE`                       | Skip TypeScript check during build   |
+  </Tab>
+  <Tab title="Partners site">
+    | Variable                 | Value                    | Description                         |
+    |--------------------------|--------------------------|-------------------------------------|
+    | `NEXTJS_PORT`            | `3001`                   | Next.js server port                 |
+    | `BACKEND_API_BASE`       | `http://lb:3100`         | API base URL (routed through lb)    |
+    | `LISTINGS_QUERY`         | `/listings`              | Listings endpoint path              |
+    | `DISABLE_NEXT_TYPECHECK` | `TRUE`                   | Skip TypeScript check during build  |
+  </Tab>
+</Tabs>
+
+## Common commands
+
+### Build, start, and stop
+
+```bash
+# Build all images
+docker compose build
+
+# Build specific services
+docker compose build api partners
+
+# Start all services
+docker compose up
+
+# Stop and remove containers (wipes database state)
+docker compose down
+```
+
+### Multiple replicas
+
+By default each of `api`, `partners`, and `public` runs a single replica. Control the replica count with environment variables:
+
+```bash
+API_REPLICAS=3 PARTNERS_REPLICAS=3 PUBLIC_REPLICAS=3 docker compose up
+```
+
+### pgAdmin
+
+Start pgAdmin alongside the stack to inspect the database:
+
+```bash
+# Option 1: start everything including pgadmin
+COMPOSE_PROFILES=pgadmin docker compose up
+
+# Option 2: start pgadmin when the stack is already running
+docker compose start pgadmin
+```
+
+Access pgAdmin at http://localhost:3200:
+- Username: `admin@example.com`
+- Password: `abcdef`
+- DB user: `bloom_readonly`
+- DB password: `bloom_readonly_pw`
+
+## Restarting and rebuilding
+
+When you exit `docker compose up`, containers are stopped but not deleted. If you run `docker compose up` again, the database retains its prior state and the `dbseed` container will fail because it already seeded the database.
+
+To avoid this, either:
+
+- Run `docker compose down` between runs to wipe the database state.
+- Restart only the application containers to skip re-seeding:
+  ```bash
+  docker compose up lb db api partners public
+  ```
+
+To force a fresh image build:
+```bash
+docker compose build
+```
+
+## Debugging
+
+### Run a command in a running container
+
+Find the container ID:
+```bash
+docker container ls
+```
+
+Run a command inside a container (example: list Next.js server chunks in the public site):
+```bash
+docker exec 62de5c066288 ls /app/sites/public/.next/server/chunks
+```
+
+Open an interactive shell:
+```bash
+docker exec -it 62de5c066288 /bin/bash
+```
+
+### Start an additional container in the network
+
+The Compose stack creates a network called `bloom_default`. Attach any container to it with `--network=bloom_default`:
+
+```bash
+docker container run --network=bloom_default --rm -it python:latest /bin/bash
+# Inside the container:
+curl api:3100/jurisdictions | python -m json
+```
+
+## Database seeding
+
+By default the `dbseed` service runs `yarn db:seed:staging`. To use the development seed script instead, edit the `dbseed` service in `docker-compose.yml`:
+
+```yaml
+dbseed:
+  build:
+    context: ./api
+    dockerfile: Dockerfile.dbseed.dev
+  restart: no
+  environment:
+    DATABASE_URL: "postgres://postgres:example@db:5432/bloom_prisma"
+  command:
+    - "yarn"
+    - "db:seed:development"
+  depends_on:
+    api:
+      condition: service_healthy
+```

@@ -1,0 +1,181 @@
+---
+title: 'Database'
+description: 'Set up and manage the PostgreSQL database for the Bloom Housing API using Prisma.'
+---
+
+The Bloom Housing API uses **PostgreSQL 15** as its database and **Prisma** as its ORM. Prisma handles schema definition, migrations, and client generation.
+
+## Local setup
+
+<Steps>
+  <Step title="Install PostgreSQL">
+    Install PostgreSQL 15 using Homebrew:
+
+    ```bash
+    brew install postgresql@15
+    ```
+
+    Then start the service:
+
+    ```bash
+    brew services start postgresql@15
+    ```
+  </Step>
+
+  <Step title="Create the database">
+    If this is your first time setting up, you may need to create a default database for your system user. If you see the error `psql: error: FATAL: database "<username>" does not exist`, run:
+
+    ```bash
+    createdb <username>
+    ```
+  </Step>
+
+  <Step title="Configure the connection URL">
+    Copy `api/.env.template` to `api/.env` and set `DATABASE_URL` to include your system username:
+
+    ```
+    DATABASE_URL="postgres://<username>@localhost:5432/bloom_prisma"
+    ```
+  </Step>
+
+  <Step title="Set up the database and seed data">
+    From the `api` directory, run the setup script. This generates the Prisma client, runs all pending migrations, and seeds the database with staging data:
+
+    ```bash
+    yarn setup
+    ```
+
+    The seeded data closely matches the jurisdictions used in the core environment with appropriate feature flags set.
+
+    If you want randomly generated data instead (for more varied local development), run:
+
+    ```bash
+    yarn setup:dev
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  If you are using VS Code, install the [Postgres explorer extension](https://marketplace.visualstudio.com/items?itemName=ckolkman.vscode-postgres) to inspect your local database. When creating a new connection, use `localhost` as the host, your system username, leave the password blank, port `5432`, standard SSL mode, `bloom_prisma` as the database name, and a descriptive label such as `local-bloom`.
+</Tip>
+
+## Seeded local credentials
+
+After running `yarn setup`, the following admin account is available in the local database:
+
+| Field | Value |
+|---|---|
+| Email | `admin@example.com` |
+| Password | `abcdef` |
+
+## Prisma commands
+
+| Command | Description |
+|---|---|
+| `yarn setup` | Generates Prisma client, runs all migrations, and seeds staging data |
+| `yarn setup:dev` | Same as `yarn setup` but seeds randomly generated data |
+| `yarn generate:client` | Regenerates the Prisma client after schema changes |
+| `yarn prisma migrate dev --name <name>` | Creates a new migration file based on changes to `schema.prisma` |
+| `yarn db:migration:run` | Runs all pending migrations against the connected database |
+| `yarn db:seed:staging` | Seeds the database with staging data without running migrations |
+
+## Modifying the schema
+
+The Prisma schema file is located at `api/prisma/schema.prisma`. It defines the structure of all database models, the relationships between them, database enums, and how Prisma connects to the database.
+
+<Note>
+  Install the [Prisma VS Code extension](https://marketplace.visualstudio.com/items?itemName=Prisma.prisma) for syntax highlighting and automatic formatting of `.prisma` files.
+</Note>
+
+To add a new field to an existing model:
+
+<Steps>
+  <Step title="Add the field to the DTO">
+    Update the relevant DTO file under `api/src/dtos/` to include the new field with its validators and transformer decorators.
+  </Step>
+
+  <Step title="Regenerate the Prisma client">
+    Run the following command to update the TypeScript types and the OpenAPI/Swagger spec:
+
+    ```bash
+    yarn generate:client
+    ```
+  </Step>
+
+  <Step title="Add the field to schema.prisma">
+    Manually add the new field to the appropriate model in `api/prisma/schema.prisma`, following the naming conventions described below.
+  </Step>
+
+  <Step title="Create and run the migration">
+    Generate a migration file for the schema change:
+
+    ```bash
+    yarn prisma migrate dev --name <migration-name>
+    ```
+
+    Use a descriptive, kebab-case name for the migration (for example, `add-listing-file-number`).
+  </Step>
+</Steps>
+
+## Naming conventions
+
+All Prisma models and fields follow a consistent naming convention that bridges TypeScript conventions with PostgreSQL conventions:
+
+| Element | TypeScript style | Database style | Example |
+|---|---|---|---|
+| Model names | PascalCase | snake_case via `@@map()` | `HelloWorld` → `hello_world` |
+| Enum names | PascalCase | snake_case via `@@map()` | `ListingStatus` → `listing_status` |
+| Field names | camelCase | snake_case via `@map()` | `helloWorld` → `hello_world` |
+
+This keeps the API layer idiomatic TypeScript while respecting PostgreSQL's naming conventions.
+
+**Example from `schema.prisma`:**
+
+```prisma
+model ActivityLog {
+  id        String   @id() @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  action   String  @db.VarChar
+  metadata Json?
+  module   String  @db.VarChar
+  recordId String? @map("record_id") @db.Uuid
+  userId   String? @map("user_id") @db.Uuid
+
+  @@map("activity_log")
+}
+```
+
+## Translation migration helper
+
+To generate SQL for inserting or updating rows in the `translations` table, use the `yarn translations:sql` command:
+
+```bash
+yarn translations:sql --input scripts/db-translation-input.example.json
+```
+
+By default, updates target generic translation rows where `jurisdiction_id IS NULL` for each language. The script generates SQL for `en, es, tl, vi, zh, ar, bn, ko, hy, fa` and machine-translates missing non-English values using the Google Translate API.
+
+**Common options:**
+
+| Flag | Description |
+|---|---|
+| `--output <name-or-path>` | Write SQL to a file instead of stdout. Use a name like `52_my_migration` to write to `prisma/migrations/52_my_migration/migration.sql` |
+| `--languages en,es,tl` | Limit output to specific language codes |
+| `--jurisdiction "Bloomington"` | Target jurisdiction-specific rows by name instead of generic rows |
+| `--no-machine-translate` | Disable Google Translate for non-English strings |
+
+**Examples:**
+
+```bash
+# Generic/default rows
+yarn translations:sql --input scripts/db-translation-input.example.json --output 54_generic_translation_update
+
+# Jurisdiction-specific rows
+yarn translations:sql --input scripts/db-translation-input.example.json --jurisdiction "Bloomington" --output 55_bloomington_translation_update
+```
+
+<Note>
+  When writing output to a migration file, ensure you increment the migration number prefix beyond the last existing migration in `prisma/migrations/`.
+</Note>

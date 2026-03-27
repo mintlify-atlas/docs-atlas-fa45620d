@@ -1,0 +1,153 @@
+---
+title: 'Testing'
+description: 'Testing strategy for Bloom Housing — backend unit and integration tests, frontend Cypress and Jest tests, and how to run them all.'
+---
+
+Bloom has test coverage across the full stack. The backend supports two distinct testing modes, and each frontend site has both Cypress E2E and Jest unit test suites.
+
+## Backend tests
+
+The backend (`api/`) supports two kinds of tests:
+
+<CardGroup cols={2}>
+  <Card title="Unit tests" icon="flask">
+    Mock the Prisma service and test business logic in isolation — no database required. Files live under `test/unit/` with the `.spec.ts` extension.
+  </Card>
+  <Card title="Integration tests" icon="database">
+    Use a real database and test the full request/response cycle through the controller endpoints. Files live under `test/integration/` with the `.e2e-spec.ts` extension.
+  </Card>
+</CardGroup>
+
+### Running unit tests
+
+Unit tests require two environment variables. Create a `.env` file in the `api/` directory before running:
+
+```bash
+echo 'TIME_ZONE=America/Los_Angeles' > .env
+echo 'CLOUDINARY_CLOUD_NAME=exygy' >> .env
+```
+
+Then run the tests from the `api/` directory:
+
+```bash
+yarn test
+```
+
+### Running integration tests
+
+From the `api/` directory:
+
+```bash
+yarn test:e2e
+```
+
+Integration tests require a running Postgres database. The database should start empty and will be cleaned up after the suite completes.
+
+### Running with code coverage
+
+```bash
+yarn test:cov
+```
+
+Coverage is calculated across both the unit and integration test runs. Coverage benchmarks must be met for CI to pass — a PR that drops below the configured threshold will fail the coverage check.
+
+## Frontend tests
+
+Each frontend site (`sites/public` and `sites/partners`) has two layers of tests.
+
+<Tabs>
+  <Tab title="sites/public">
+    Run these commands from the `sites/public/` directory.
+
+    | Command | Description |
+    |---------|-------------|
+    | `yarn test` | Cypress E2E tests (requires the app to be running) |
+    | `yarn test:headless` | Cypress E2E tests in headless mode |
+    | `yarn test:unit` | Jest unit and integration tests |
+    | `yarn test:unit:coverage` | Jest unit and integration tests with coverage |
+  </Tab>
+  <Tab title="sites/partners">
+    Run these commands from the `sites/partners/` directory.
+
+    | Command | Description |
+    |---------|-------------|
+    | `yarn test` | Cypress E2E tests (requires the app to be running) |
+    | `yarn test:headless` | Cypress E2E tests in headless mode |
+    | `yarn test:unit` | Jest unit and integration tests |
+    | `yarn test:unit:coverage` | Jest unit and integration tests with coverage |
+  </Tab>
+</Tabs>
+
+<Warning>
+  Cypress E2E tests require the application to already be running. Start the full stack with `yarn dev:all` from the repo root before running `yarn test` in a site directory.
+</Warning>
+
+## Root-level test commands
+
+The root `package.json` provides convenience scripts to run tests for any part of the stack without needing to `cd` into subdirectories.
+
+| Script | What it runs |
+|--------|--------------|
+| `yarn test:backend:new` | API unit tests (`api/` directory) |
+| `yarn test:backend:new:e2e` | API integration tests |
+| `yarn test:backend:new:cov` | API tests with coverage |
+| `yarn test:app:public` | Public site Cypress E2E tests |
+| `yarn test:app:partners` | Partners site Cypress E2E tests |
+| `yarn test:app:public:unit` | Public site Jest tests with coverage |
+| `yarn test:app:partners:unit` | Partners site Jest tests with coverage |
+| `yarn test:shared-helpers` | Shared-helpers package tests |
+
+## Writing tests
+
+### Unit test conventions
+
+- Mock the `PrismaService` — unit tests must not touch the database.
+- Test service functions directly rather than going through the HTTP layer.
+- Cover edge cases and error conditions, not just the happy path.
+- File extension: `.spec.ts`, located under `test/unit/`.
+
+```typescript
+// Example: mocking PrismaService in a unit test
+jest.mock('../src/services/prisma.service');
+
+describe('ListingService', () => {
+  it('throws NotFoundException when listing does not exist', async () => {
+    prismaService.listings.findUnique.mockResolvedValue(null)
+    await expect(service.findOne('nonexistent-id')).rejects.toThrow(NotFoundException)
+  })
+})
+```
+
+### Integration test conventions
+
+- Start with an empty database — do not rely on pre-seeded data.
+- Clean up all created records after each test or test suite completes.
+- Mock as little as possible; the point is to verify real database interactions.
+- File extension: `.e2e-spec.ts`, located under `test/integration/`.
+
+```typescript
+// Example: cleanup pattern in an integration test
+afterEach(async () => {
+  await prismaService.listings.deleteMany()
+  await prismaService.jurisdictions.deleteMany()
+})
+```
+
+## CI test suite
+
+Every pull request triggers the full test suite via GitHub Actions:
+
+<Steps>
+  <Step title="API unit tests">Runs all `.spec.ts` files under `test/unit/`.</Step>
+  <Step title="API integration tests">Runs all `.e2e-spec.ts` files under `test/integration/` against a real database.</Step>
+  <Step title="Public site unit/integration tests">Runs Jest tests for `sites/public`.</Step>
+  <Step title="Public site Cypress tests">Runs the full Cypress E2E suite for the public applicant-facing site.</Step>
+  <Step title="Partners site unit/integration tests">Runs Jest tests for `sites/partners`.</Step>
+  <Step title="Partners site Cypress tests">Runs the full Cypress E2E suite for the partners portal.</Step>
+</Steps>
+
+No PR that introduces failures in existing tests will be accepted. All coverage benchmarks must be met.
+
+<Tip>
+  To investigate Cypress failures in more detail, set `record: true` in the relevant workflow file under `.github/workflows/`. Test videos will be recorded and available in [Cypress Cloud](https://cloud.cypress.io/).
+</Tip>

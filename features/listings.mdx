@@ -1,0 +1,218 @@
+---
+title: 'Listings'
+description: 'Create and manage affordable housing listings, from draft through publication and closure.'
+---
+
+A listing represents a single affordable housing opportunity. It brings together a property address, unit types with rent and AMI (Area Median Income) information, eligibility criteria, application dates, and the method by which applicants can apply. Listings are managed by partners (property agents and jurisdictional admins) through the Partners Portal and are surfaced to the public through the public-facing portal.
+
+## Listing lifecycle
+
+Every listing moves through a defined set of statuses. The `ListingsStatusEnum` (from `@prisma/client`) defines the valid states:
+
+<Steps>
+  <Step title="Draft">
+    The listing is being authored. It is not visible to the public. Partners can save incomplete data and return to finish later. Status: `active` (draft variant — not yet published).
+  </Step>
+  <Step title="Pending review">
+    Once a partner submits the listing for approval, it enters a pending review state. Jurisdictional admins or admins review the listing before it goes live. Requested changes and the requesting user are tracked in the `requestedChanges`, `requestedChangesDate`, and `requestedChangesUser` fields.
+  </Step>
+  <Step title="Active (open)">
+    The listing is published and accepting applications. The `applicationOpenDate` and `applicationDueDate` fields control when the application window opens and closes. Status: `active`.
+  </Step>
+  <Step title="Closed">
+    The `applicationDueDate` has passed, or a partner manually closes the listing. The `closedAt` timestamp is recorded. No new applications are accepted. Status: `closed`.
+  </Step>
+  <Step title="Results">
+    For lottery listings, results are run and published after closure. The `lotteryStatus` field tracks progress through the lottery workflow independently of the listing status.
+  </Step>
+</Steps>
+
+<Note>
+  The `PUT /listings/closeListings` endpoint triggers the automated listing-close process job. It is typically invoked on a schedule and requires admin or jurisdictional admin authorization.
+</Note>
+
+## Key listing data
+
+<AccordionGroup>
+  <Accordion title="Property details">
+    - `name` — listing title (required, max 256 characters)
+    - `listingsBuildingAddress` — the physical address of the property
+    - `developer` — name of the housing developer
+    - `yearBuilt` — year the building was constructed
+    - `buildingTotalUnits` — total number of units in the building
+    - `neighborhood`, `region`, `configurableRegion` — geographic classification
+    - `amenities`, `unitAmenities` — property-level and unit-level amenities
+    - `smokingPolicy`, `petPolicy`, `allowsDogs`, `allowsCats` — building policies
+    - `accessibility` — ADA or accessibility notes
+    - `listingNeighborhoodAmenities` — nearby transit, schools, parks, etc.
+  </Accordion>
+  <Accordion title="Unit types and rent">
+    Each listing includes either `units` (individual unit records) or `unitGroups` (grouped unit definitions), but not both. A listing must have at least one unit or unit group to be published.
+
+    Units reference AMI charts to define income limits per household size. Rent amounts and deposit ranges are set per unit. Summary data is available via `unitsSummarized`, `unitGroupsSummarized`, and `unitsSummary`.
+
+    - `depositMin`, `depositMax`, `depositType`, `depositValue` — deposit configuration
+    - `rentalAssistance` — notes about rental assistance programs (max 4096 characters)
+    - `costsNotIncluded` — utilities or fees not included in rent
+  </Accordion>
+  <Accordion title="Building selection criteria">
+    Partners can attach selection criteria via:
+    - `buildingSelectionCriteria` — a URL linking to criteria documentation
+    - `listingsBuildingSelectionCriteriaFile` — an uploaded asset file
+    - `creditHistory`, `rentalHistory`, `criminalBackground` — screening policy text
+    - `requiredDocuments` — document checklist for applicants
+    - `requiredDocumentsList` — structured document list
+
+    The `disableBuildingSelectionCriteria` feature flag hides this section when set on the jurisdiction.
+  </Accordion>
+  <Accordion title="Preferences and programs">
+    Listings can include multiselect questions that represent preferences (e.g., Live/Work in the City) or programs (e.g., veterans housing). These are managed via `listingMultiselectQuestions` and linked to `MultiselectQuestion` records. Preferences affect lottery ranking when `enableGeocodingPreferences` is enabled.
+
+    The `disableListingPreferences` feature flag removes preferences support entirely for a jurisdiction.
+  </Accordion>
+  <Accordion title="Images and documents">
+    - `listingImages` — ordered array of listing images (at least `minimumImagesRequired` must be provided before publishing; configurable per jurisdiction via `minimumListingPublishImagesRequired`)
+    - `listingsMarketingFlyerFile`, `marketingFlyer`, `accessibleMarketingFlyer` — marketing materials
+    - `assets` — general file attachments
+  </Accordion>
+  <Accordion title="Waitlist settings">
+    - `isWaitlistOpen` — whether the waitlist is currently accepting applicants
+    - `waitlistCurrentSize` — current number of households on the waitlist
+    - `waitlistMaxSize` — maximum waitlist capacity
+    - `waitlistOpenSpots` — number of open waitlist spots
+    - `displayWaitlistSize` — controls whether waitlist size is shown publicly
+    - `showWaitlist` (computed) — `true` when `waitlistCurrentSize < waitlistMaxSize`
+  </Accordion>
+  <Accordion title="Leasing agent">
+    - `leasingAgentName`, `leasingAgentEmail`, `leasingAgentPhone`, `leasingAgentTitle`
+    - `leasingAgentOfficeHours`
+    - `listingsLeasingAgentAddress`
+  </Accordion>
+</AccordionGroup>
+
+## Application methods
+
+A listing's `applicationMethods` array defines how applicants submit. The `ApplicationMethodsTypeEnum` (from `@prisma/client`) supports:
+
+<CardGroup cols={2}>
+  <Card title="Common Application (digital)" icon="computer">
+    Sets `digitalApplication: true` and `commonDigitalApplication: true`. Applicants complete the multi-step Bloom Common Application form on the public portal. The listing's `applicationConfig` can customize form sections.
+  </Card>
+  <Card title="External link" icon="arrow-up-right-from-square">
+    Sets `paperApplication: true` or uses a `Referral` method type. Partners supply a URL to a third-party form or a paper application mailing/drop-off address. Pick-up address (`listingsApplicationPickUpAddress`), drop-off address (`listingsApplicationDropOffAddress`), and mailing address (`listingsApplicationMailingAddress`) can each be configured with an `ApplicationAddressTypeEnum` type.
+  </Card>
+</CardGroup>
+
+The `disableCommonApplication` feature flag prevents the digital application option from being selected for any listing in a jurisdiction.
+
+## Partners portal workflow
+
+<Steps>
+  <Step title="Create a listing">
+    Navigate to **Listings > Add listing** in the Partners Portal. Fill in the required fields across all sections. The listing is saved as a draft. Required fields before publishing are enforced by the `requiredFields` metadata array and `@ValidateListingPublish` decorators.
+  </Step>
+  <Step title="Add units">
+    Add individual units or unit groups with bedroom type, AMI percentage, monthly rent, and accessibility type. At least one unit or unit group is required.
+  </Step>
+  <Step title="Configure application settings">
+    Choose an application method (digital Common Application or external link), set open and due dates, and configure any preferences or programs.
+  </Step>
+  <Step title="Submit for review">
+    Submit the listing for review. Admins can request changes or approve it for publication. Approval permissions are controlled by the jurisdiction's `listingApprovalPermissions` field.
+  </Step>
+  <Step title="Publish">
+    Once approved, publish the listing. The `publishedAt` timestamp is recorded and the listing becomes publicly visible with status `active`.
+  </Step>
+  <Step title="Manage and close">
+    Edit the listing as needed while it is active. When the due date passes (or a partner manually closes it), the listing status moves to `closed`.
+  </Step>
+</Steps>
+
+## Listing statuses and review orders
+
+<Tabs>
+  <Tab title="Listing statuses (ListingsStatusEnum)">
+    | Status | Description |
+    |---|---|
+    | `active` | Listing is published and visible to the public |
+    | `closed` | Application window has ended |
+    | `pendingReview` | Submitted for admin review before publishing |
+    | `changesRequested` | Admin has requested edits before approval |
+    | `pending` | Draft saved but not yet submitted for review |
+  </Tab>
+  <Tab title="Review order types (ReviewOrderTypeEnum)">
+    | Value | Description |
+    |---|---|
+    | `lottery` | Applications are ranked by random lottery after closing |
+    | `firstComeFirstServe` | Applications are processed in submission order |
+    | `waitlist` | Applicants are added to a waitlist; no due date required |
+  </Tab>
+  <Tab title="Availability filter values (FilterAvailabilityEnum)">
+    | Value | Description |
+    |---|---|
+    | `unitsAvailable` | Listing has open units |
+    | `openWaitlist` / `waitlistOpen` | Waitlist is accepting applications |
+    | `closedWaitlist` | Waitlist is full |
+    | `comingSoon` | Listing is not yet open |
+  </Tab>
+</Tabs>
+
+## Filtering and querying listings
+
+The `GET /listings` endpoint accepts `ListingsQueryParams` for filtering. You can also use `POST /listings/list` with a `ListingsQueryBody` for richer filter expressions.
+
+Supported filter keys (`ListingFilterKeys`):
+
+| Filter key | Description |
+|---|---|
+| `status` | Filter by `ListingsStatusEnum` value |
+| `jurisdiction` | Filter by jurisdiction ID |
+| `name` | Search by listing name |
+| `city`, `zipCode`, `neighborhood`, `counties` | Geographic filters |
+| `bedrooms`, `bathrooms`, `bedroomTypes` | Unit type filters |
+| `monthlyRent` | Maximum rent filter |
+| `availability`, `availabilities` | Availability state filter |
+| `reservedCommunityTypes` | Filter by reserved community type |
+| `multiselectQuestions` | Filter by associated preference/program |
+| `listingFeatures` | Filter by accessibility or building features |
+| `section8Acceptance` | Filter by Section 8 acceptance |
+| `homeTypes` | Filter by home type |
+| `regions`, `configurableRegions` | Filter by region |
+| `parkingType` | Filter by parking type |
+| `isVerified` | Filter by verified status |
+| `leasingAgent` | Filter by leasing agent |
+| `listingType` | Filter by listing type |
+| `ids` | Fetch specific listings by ID array |
+
+## API endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/listings` | Get a paginated set of listings with query param filters |
+| `POST` | `/listings/list` | Get a paginated set of listings with body-based filters |
+| `GET` | `/listings/:id` | Get a single listing by UUID |
+| `GET` | `/listings/external/:id` | Get a listing formatted for external consumption |
+| `POST` | `/listings` | Create a new listing |
+| `POST` | `/listings/duplicate` | Duplicate an existing listing |
+| `PUT` | `/listings/:id` | Update a listing by UUID |
+| `DELETE` | `/listings` | Delete a listing by ID (passed in request body) |
+| `PUT` | `/listings/closeListings` | Trigger the automated listing-close cron job |
+| `GET` | `/listings/mapMarkers` | Get map marker data for all active listings |
+| `GET` | `/listings/csv` | Export listings and units as a ZIP of CSV files |
+| `GET` | `/listings/csvSecure` | Secure CSV export (returns a signed URL) |
+| `GET` | `/listings/byMultiselectQuestion/:id` | Get listing IDs associated with a multiselect question |
+| `GET` | `/listings/byProperty/:propertyId` | Get listing IDs associated with a property |
+
+<Note>
+  `POST /listings` and `PUT /listings/:id` use the `ListingCreateUpdateValidationPipe`, which performs additional DTO manipulation and enforces publish-time validation rules beyond standard class-validator decorators.
+</Note>
+
+## CSV export
+
+The `GET /listings/csv` endpoint returns a ZIP archive containing CSV files for listings and their associated units. Query parameters are defined by `ListingCsvQueryParams`. Access requires both an API key and partner-level permissions.
+
+The secure variant `GET /listings/csvSecure` returns a signed URL instead of streaming the file directly, which is suitable for use cases where the client needs to download the file independently.
+
+<Warning>
+  CSV exports include all unit-level data including AMI limits and rent amounts. Ensure the requesting user has appropriate permissions before exposing this endpoint.
+</Warning>
